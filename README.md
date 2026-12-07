@@ -1,6 +1,18 @@
+---
+title: AI Skin Detection
+emoji: ⚡
+colorFrom: yellow
+colorTo: blue
+sdk: gradio
+sdk_version: 6.33.0
+python_version: '3.12'
+app_file: app.py
+pinned: false
+---
+
 # AI Skin Detection
 
-A 100% local, offline AI Skin Disease Detection web application powered by FastAPI and PyTorch (`MobileNetV3-small`). Upload a skin photo to get a condition prediction, confidence score, severity level, basic care precautions, a medical disclaimer, and matching dermatologist recommendations.
+A 100% local, offline AI Skin Disease Detection web application powered by FastAPI, Gradio, and PyTorch (`MobileNetV3-small`). Upload a skin photo to get a condition prediction, confidence score, severity level, basic care precautions, a medical disclaimer, and matching dermatologist recommendations.
 
 ## Features
 
@@ -9,6 +21,7 @@ A 100% local, offline AI Skin Disease Detection web application powered by FastA
   - `GET /` — Serves the single-page web UI (`static/index.html`).
   - `GET /health` — Health check returning status, compute device (`cuda`/`cpu`), and `demo_mode`.
   - `POST /api/analyze` — Accepts an image upload (JPEG/PNG/WebP, max 5 MB) and optional `city` filter.
+- **Gradio UI (`app.py`):** Hugging Face Spaces ZeroGPU interface calling `predictor.py` and `doctors.py`.
 - **Dermatologist Suggestions:** Ranks matching specialists by condition and optional city (`doctors.py`).
 - **Training Script:** `train.py` supports GPU/CPU fine-tuning on a local YOLOv8-formatted dataset.
 
@@ -35,6 +48,11 @@ Start the FastAPI server with Uvicorn:
 uvicorn main:app --reload
 ```
 Then open `http://127.0.0.1:8000` in your browser.
+
+Or run the Gradio UI:
+```bash
+python app.py
+```
 
 ## Running Tests
 
