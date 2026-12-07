@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>AI Skin Disease Detection</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  #drop-zone.drag-over{@apply border-blue-500 bg-blue-50;}
+  .fade-in{animation:fadeIn .4s ease-in;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 font-sans">
+
+<!-- Header -->
+<header class="bg-white shadow-sm sticky top-0 z-10">
+  <div class="max-w-3xl mx-auto px-4 py-4 flex items-center gap-3">
+    <span class="text-3xl">🩺</span>
+    <div>
+      <h1 class="text-xl font-bold text-slate-800">AI Skin Disease Detection</h1>
+      <p class="text-xs text-slate-500">100% local · no data leaves your device</p>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-3xl mx-auto px-4 py-8 space-y-6">
+
+  <!-- Upload card -->
+  <section class="bg-white rounded-2xl shadow p-6 space-y-4">
+    <h2 class="font-semibold text-slate-700 text-lg">Upload Skin Photo</h2>
+
+    <!-- Drop zone -->
+    <div id="drop-zone"
+         class="border-2 border-dashed border-slate-300 rounded-xl p-8 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50 transition-colors"
+         onclick="document.getElementById('file-input').click()">
+      <div id="dz-content">
+        <span class="text-5xl block mb-2">📷</span>
+        <p class="text-slate-500 text-sm">Drag & drop or <span class="text-blue-500 font-medium">click to select</span></p>
+        <p class="text-xs text-slate-400 mt-1">JPEG · PNG · WebP · max 5 MB</p>
+      </div>
+      <img id="preview" class="hidden mx-auto max-h-48 rounded-lg mt-4 object-contain" alt="Preview"/>
+    </div>
+    <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp" class="hidden"/>
+
+    <!-- City filter -->
+    <div>
+      <label class="block text-sm font-medium text-slate-600 mb-1">City (optional — for doctor suggestions)</label>
+      <input id="city-input" type="text" placeholder="e.g. Mumbai, Delhi, Bangalore…"
+             class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"/>
+    </div>
+
+    <button id="analyze-btn" disabled
+            class="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-xl transition-colors text-sm">
+      Analyse Skin Condition
+    </button>
+  </section>
+
+  <!-- Loading -->
+  <div id="loading" class="hidden text-center py-6">
+    <svg class="animate-spin h-10 w-10 text-blue-500 mx-auto" fill="none" viewBox="0 0 24 24">
+      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
+    </svg>
+    <p class="text-slate-500 mt-3 text-sm">Analysing image on-device…</p>
+  </div>
+
+  <!-- Result -->
+  <section id="result" class="hidden fade-in space-y-4">
+
+    <!-- Demo badge -->
+    <div id="demo-badge" class="hidden bg-amber-50 border border-amber-300 rounded-xl px-4 py-2 text-amber-700 text-sm font-medium flex items-center gap-2">
+      <span>⚠️</span>
+      <span>Demo Mode — predictions are illustrative (no trained weights loaded). Drop <code>models/skin_model.pth</code> to enable real inference.</span>
+    </div>
+
+    <!-- Main card -->
+    <div class="bg-white rounded-2xl shadow p-6 space-y-4">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <p class="text-xs text-slate-400 uppercase tracking-wide">Detected Condition</p>
+          <h2 id="res-disease" class="text-2xl font-bold text-slate-800 mt-0.5"></h2>
+        </div>
+        <span id="res-severity" class="text-xs font-semibold px-3 py-1 rounded-full whitespace-nowrap"></span>
+      </div>
+
+      <!-- Confidence bar -->
+      <div>
+        <div class="flex justify-between text-xs text-slate-500 mb-1">
+          <span>Confidence</span>
+          <span id="res-conf-pct" class="font-semibold text-slate-700"></span>
+        </div>
+        <div class="w-full bg-slate-100 rounded-full h-2.5">
+          <div id="res-conf-bar" class="h-2.5 rounded-full transition-all duration-700 bg-blue-500"></div>
+        </div>
+      </div>
+
+      <!-- Summary -->
+      <p id="res-summary" class="text-sm text-slate-600 leading-relaxed"></p>
+
+      <!-- Precautions -->
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2">Care Advice</p>
+        <ul id="res-precautions" class="space-y-1"></ul>
+      </div>
+    </div>
+
+    <!-- Disclaimer -->
+    <div class="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-red-700 text-xs leading-relaxed font-medium" id="res-disclaimer"></div>
+
+    <!-- Doctors -->
+    <div id="doctors-section">
+      <h3 class="font-semibold text-slate-700 mb-3">Recommended Dermatologists</h3>
+      <div id="doctors-grid" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
+    </div>
+
+  </section>
+
+  <!-- Error -->
+  <div id="error-box" class="hidden bg-red-50 border border-red-300 rounded-xl px-5 py-4 text-red-700 text-sm"></div>
+
+</main>
+
+<footer class="text-center text-xs text-slate-400 py-6">
+  Built with FastAPI + PyTorch · 100% local inference · v1.0
+</footer>
+
+<script>
+const dropZone   = document.getElementById('drop-zone');
+const fileInput  = document.getElementById('file-input');
+const preview    = document.getElementById('preview');
+const dzContent  = document.getElementById('dz-content');
+const analyzeBtn = document.getElementById('analyze-btn');
+const cityInput  = document.getElementById('city-input');
+const loading    = document.getElementById('loading');
+const resultSec  = document.getElementById('result');
+const errorBox   = document.getElementById('error-box');
+
+let selectedFile = null;
+
+// Drag & drop
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('border-blue-500','bg-blue-50'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('border-blue-500','bg-blue-50'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('border-blue-500','bg-blue-50');
+  const f = e.dataTransfer.files[0];
+  if (f) setFile(f);
+});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) setFile(fileInput.files[0]); });
+
+function setFile(f) {
+  selectedFile = f;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    preview.src = ev.target.result;
+    preview.classList.remove('hidden');
+    dzContent.classList.add('hidden');
+  };
+  reader.readAsDataURL(f);
+  analyzeBtn.disabled = false;
+  resultSec.classList.add('hidden');
+  errorBox.classList.add('hidden');
+}
+
+analyzeBtn.addEventListener('click', async () => {
+  if (!selectedFile) return;
+  loading.classList.remove('hidden');
+  resultSec.classList.add('hidden');
+  errorBox.classList.add('hidden');
+  analyzeBtn.disabled = true;
+
+  const form = new FormData();
+  form.append('file', selectedFile);
+  const city = cityInput.value.trim();
+  if (city) form.append('city', city);
+
+  try {
+    const res = await fetch('/api/analyze', { method: 'POST', body: form });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Server error');
+    renderResult(data);
+  } catch(err) {
+    errorBox.textContent = '❌ ' + err.message;
+    errorBox.classList.remove('hidden');
+  } finally {
+    loading.classList.add('hidden');
+    analyzeBtn.disabled = false;
+  }
+});
+
+const SEVERITY_COLORS = {
+  'Mild–Moderate':   'bg-yellow-100 text-yellow-700',
+  'Mild–Severe':     'bg-orange-100 text-orange-700',
+  'Moderate–Severe': 'bg-orange-200 text-orange-800',
+  'High — Seek Medical Attention': 'bg-red-200 text-red-800',
+};
+
+function renderResult(d) {
+  document.getElementById('res-disease').textContent = d.disease;
+
+  const sevBadge = document.getElementById('res-severity');
+  sevBadge.textContent = d.severity;
+  sevBadge.className = 'text-xs font-semibold px-3 py-1 rounded-full whitespace-nowrap ' + (SEVERITY_COLORS[d.severity] || 'bg-slate-100 text-slate-700');
+
+  document.getElementById('res-conf-pct').textContent = d.confidence + '%';
+  const bar = document.getElementById('res-conf-bar');
+  bar.style.width = d.confidence + '%';
+  bar.className = 'h-2.5 rounded-full transition-all duration-700 ' +
+    (d.confidence >= 70 ? 'bg-blue-500' : d.confidence >= 45 ? 'bg-yellow-400' : 'bg-red-400');
+
+  document.getElementById('res-summary').textContent = d.summary;
+
+  const ul = document.getElementById('res-precautions');
+  ul.innerHTML = '';
+  (d.precautions || []).forEach(p => {
+    const li = document.createElement('li');
+    li.className = 'flex gap-2 text-sm text-slate-600';
+    li.innerHTML = `<span class="text-green-500 mt-0.5">✓</span><span>${p}</span>`;
+    ul.appendChild(li);
+  });
+
+  document.getElementById('res-disclaimer').textContent = d.disclaimer;
+
+  // Demo badge
+  const demoBadge = document.getElementById('demo-badge');
+  d.demo_mode ? demoBadge.classList.remove('hidden') : demoBadge.classList.add('hidden');
+
+  // Doctors
+  const grid = document.getElementById('doctors-grid');
+  grid.innerHTML = '';
+  (d.doctors || []).forEach(doc => {
+    const card = document.createElement('div');
+    card.className = 'bg-white border border-slate-100 rounded-xl shadow-sm p-4 space-y-1';
+    card.innerHTML = `
+      <p class="font-semibold text-slate-800 text-sm">${doc.name}</p>
+      <p class="text-xs text-blue-600">${doc.specialty}</p>
+      <p class="text-xs text-slate-500">📍 ${doc.city} · ${doc.clinic}</p>
+      <p class="text-xs text-slate-500">📞 ${doc.phone}</p>
+      <div class="flex items-center gap-1 mt-1">
+        <span class="text-yellow-400 text-xs">★</span>
+        <span class="text-xs font-medium text-slate-700">${doc.rating}</span>
+      </div>`;
+    grid.appendChild(card);
+  });
+
+  resultSec.classList.remove('hidden');
+  resultSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+</script>
+</body>
+</html>

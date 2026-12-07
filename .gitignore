@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+skin disease.v2i.yolov8/
+skin disease.v2i.yolov8.zip
